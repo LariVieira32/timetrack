@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeTrack — Protótipo Power Apps</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+  <style>
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div class="app-shell" id="app">
+
+  <!-- LOGIN SCREEN -->
+  <div class="login-screen" id="login-screen">
+    <div class="login-brand">
+      <div class="login-logo"><i class="ti ti-clock-check"></i></div>
+      <div class="login-app-name">TimeTrack</div>
+      <div class="login-tagline">Controle de atividades</div>
+    </div>
+    <div class="login-form">
+      <div class="input-group">
+        <span class="input-label">E-mail corporativo</span>
+        <input class="input-field" id="login-email" type="email" placeholder="seu@empresa.com.br" autocomplete="username">
+      </div>
+      <div class="input-group">
+        <span class="input-label">Senha</span>
+        <input class="input-field" id="login-password" type="password" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <div id="login-error" class="login-error"></div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">
+        <i class="ti ti-login"></i> Entrar
+      </button>
+      <div class="login-divider"><span>ou</span></div>
+      <button class="btn btn-full login-ms-btn" onclick="loginSSO()">
+        <i class="ti ti-brand-azure"></i> Entrar com Microsoft 365
+      </button>
+    </div>
+    <div class="login-footer">TimeTrack v2.4 &middot; Powered by Power Apps</div>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-title" id="topbar-title">TimeTrack</div>
+    <button class="sync-btn" onclick="syncAll()">
+      <i class="ti ti-refresh"></i> Sincronizar
+    </button>
+    <div class="avatar">JS</div>
+  </div>
+
+  <!-- SCREENS -->
+  <div class="content-area">
+
+    <!-- ══════════════════════════════════════════════
+         SCREEN: HOME / DASHBOARD
+    ══════════════════════════════════════════════ -->
+    <div class="screen active" id="screen-home">
+
+      <div class="notif notif-info">
+        <i class="ti ti-bell"></i>
+        <span>2 apontamentos aguardando aprovação do gestor</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Horas hoje</div>
+          <div class="kpi-value" id="kpi-hours">5.5h</div>
+          <div class="kpi-sub">Meta: 8h</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:69%"></div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Atividades abertas</div>
+          <div class="kpi-value">7</div>
+          <div class="kpi-sub">2 vencem hoje</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Horas na semana</div>
+          <div class="kpi-value">27.5h</div>
+          <div class="kpi-sub">Meta: 40h</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Taxa de conclusão</div>
+          <div class="kpi-value">68%</div>
+          <div class="kpi-sub">vs planejado</div>
+        </div>
+      </div>
+
+      <div class="section-label">Atividades de hoje</div>
+      <div id="home-today-cards"></div>
+
+      <div class="section-label">Concluídas recentes</div>
+      <div id="home-done-cards"></div>
+
+      <div class="scroll-pad"></div>
+
+      <button class="fab" onclick="goTo('apontar')" aria-label="Apontar horas">
+        <i class="ti ti-clock-plus"></i>
+      </button>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         SCREEN: ATIVIDADES
+    ══════════════════════════════════════════════ -->
+    <div class="screen" id="screen-atividades">
+      <div class="search-bar">
+        <div class="search-wrap">
+          <i class="ti ti-search"></i>
+          <input class="search-input" id="search-input" placeholder="Buscar atividade, origem...">
+        </div>
+        <select class="filter-select" id="status-filter">
+          <option value="">Todos</option>
+          <option value="Pendente">Pendente</option>
+          <option value="Em andamento">Andamento</option>
+          <option value="Concluída">Concluída</option>
+          <option value="Bloqueada">Bloqueada</option>
+        </select>
+      </div>
+      <div id="all-cards"></div>
+      <div class="scroll-pad"></div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         SCREEN: APONTAR HORAS
+    ══════════════════════════════════════════════ -->
+    <div class="screen" id="screen-apontar">
+      <div class="notif notif-warn">
+        <i class="ti ti-clock"></i>
+        <span>Total apontado hoje: <strong id="total-hoje">5.5h</strong> de 8h</span>
+      </div>
+
+      <div class="section-label">Horas por atividade — hoje</div>
+      <div id="hour-rows"></div>
+
+      <div class="form-wrap" style="padding-top:16px">
+        <div class="input-group">
+          <span class="input-label">Observações gerais</span>
+          <textarea class="input-field" rows="3" placeholder="Descreva o que foi feito hoje..."></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="showToast('Rascunho salvo!')">
+            <i class="ti ti-device-floppy"></i> Salvar rascunho
+          </button>
+          <button class="btn btn-primary" onclick="submitFechamento()">
+            <i class="ti ti-send"></i> Fechar jornada
+          </button>
+        </div>
+      </div>
+      <div class="scroll-pad"></div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         SCREEN: APROVAÇÕES
+    ══════════════════════════════════════════════ -->
+    <div class="screen" id="screen-aprovacoes">
+      <div id="approval-list"></div>
+
+      <div class="section-label">Histórico aprovado</div>
+      <div class="notif notif-ok" style="margin:0 12px 8px">
+        <i class="ti ti-check"></i>
+        <span>João Silva — 22/05 — 8.0h — <strong>Aprovado</strong></span>
+      </div>
+      <div class="notif notif-ok" style="margin:0 12px 8px">
+        <i class="ti ti-check"></i>
+        <span>Ana Lima — 22/05 — 7.5h — <strong>Aprovado</strong></span>
+      </div>
+      <div class="scroll-pad"></div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         SCREEN: DETALHE DA ATIVIDADE
+    ══════════════════════════════════════════════ -->
+    <div class="screen" id="screen-detail">
+      <button class="back-btn" onclick="goTo('home')">
+        <i class="ti ti-arrow-left"></i> Voltar
+      </button>
+
+      <div class="detail-hero">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+          <div class="detail-hero-title" id="detail-title"></div>
+          <span class="badge" id="detail-badge"></span>
+        </div>
+        <div class="detail-meta-row" id="detail-origin"></div>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-cell">
+          <div class="detail-cell-label">Gestor</div>
+          <div class="detail-cell-value" id="detail-gestor"></div>
+        </div>
+        <div class="detail-cell">
+          <div class="detail-cell-label">Prioridade</div>
+          <div class="detail-cell-value" id="detail-priority"></div>
+        </div>
+        <div class="detail-cell">
+          <div class="detail-cell-label">Prazo</div>
+          <div class="detail-cell-value" id="detail-due"></div>
+        </div>
+        <div class="detail-cell">
+          <div class="detail-cell-label">Horas estimadas</div>
+          <div class="detail-cell-value" id="detail-hours"></div>
+        </div>
+      </div>
+
+      <div class="detail-desc-section">
+        <div class="detail-cell-label">Descrição</div>
+        <div class="detail-desc" id="detail-desc"></div>
+      </div>
+
+      <div class="tags-section">
+        <div class="detail-cell-label">Tags e integrações</div>
+        <div class="tag-row" id="detail-tags"></div>
+      </div>
+
+      <div class="form-wrap" style="padding-top:16px">
+        <div class="input-group">
+          <span class="input-label">Status</span>
+          <select class="input-field" id="detail-status-sel">
+            <option value="Pendente">Pendente</option>
+            <option value="Em andamento">Em andamento</option>
+            <option value="Concluída">Concluída</option>
+            <option value="Bloqueada">Bloqueada</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="saveDetail()">
+            <i class="ti ti-check"></i> Salvar
+          </button>
+          <button class="btn" onclick="goTo('apontar')">
+            <i class="ti ti-clock"></i> Apontar horas
+          </button>
+        </div>
+      </div>
+      <div class="scroll-pad"></div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         SCREEN: NOVA ATIVIDADE
+    ══════════════════════════════════════════════ -->
+    <div class="screen" id="screen-nova">
+      <button class="back-btn" onclick="navTo('home')">
+        <i class="ti ti-arrow-left"></i> Cancelar
+      </button>
+
+      <form class="form-wrap" id="nova-form" onsubmit="return false">
+        <div class="input-group">
+          <span class="input-label">Título</span>
+          <input class="input-field" id="nova-titulo" placeholder="Descreva a atividade...">
+        </div>
+        <div class="input-group">
+          <span class="input-label">Descrição</span>
+          <textarea class="input-field" id="nova-desc" rows="3" placeholder="Detalhes adicionais..."></textarea>
+        </div>
+        <div class="row">
+          <div class="input-group">
+            <span class="input-label">Prioridade</span>
+            <select class="input-field" id="nova-priority">
+              <option>Crítica</option>
+              <option>Alta</option>
+              <option selected>Média</option>
+              <option>Baixa</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <span class="input-label">Horas estimadas</span>
+            <input class="input-field" id="nova-hours" type="number" placeholder="2.0" min="0.5" step="0.5">
+          </div>
+        </div>
+        <div class="row">
+          <div class="input-group">
+            <span class="input-label">Prazo</span>
+            <input class="input-field" id="nova-due" type="date">
+          </div>
+          <div class="input-group">
+            <span class="input-label">Projeto</span>
+            <select class="input-field" id="nova-projeto">
+              <option>Portal Cliente</option>
+              <option>App Mobile</option>
+              <option>Infraestrutura</option>
+              <option>Integrações M365</option>
+            </select>
+          </div>
+        </div>
+        <div class="input-group">
+          <span class="input-label">Atribuir a</span>
+          <select class="input-field" id="nova-assignee">
+            <option>João Silva (eu)</option>
+            <option>Ana Lima</option>
+            <option>Carlos Mota</option>
+            <option>Maria Souza</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <span class="input-label">Origem</span>
+          <select class="input-field" id="nova-origin">
+            <option>Manual</option>
+            <option>Azure DevOps</option>
+            <option>Planner</option>
+            <option>Teams</option>
+            <option>Calendar</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="createActivity()" style="margin-top:4px;justify-content:center">
+          <i class="ti ti-plus"></i> Criar atividade
+        </button>
+      </form>
+      <div class="scroll-pad"></div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         SCREEN: PERFIL
+    ══════════════════════════════════════════════ -->
+    <div class="screen" id="screen-perfil">
+      <div class="profile-header">
+        <div class="avatar-lg">JS</div>
+        <div class="profile-name">João Silva</div>
+        <div class="profile-role">Desenvolvedor Sênior — Squad Core</div>
+      </div>
+
+      <div class="section-label">Informações</div>
+      <div class="profile-row">
+        <i class="ti ti-mail"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">joao.silva@empresa.com.br</div>
+          <div class="profile-row-sub">E-mail corporativo</div>
+        </div>
+      </div>
+      <div class="profile-row">
+        <i class="ti ti-user"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">Gestor: Marcos Alves</div>
+          <div class="profile-row-sub">Gerente de Engenharia</div>
+        </div>
+      </div>
+      <div class="profile-row">
+        <i class="ti ti-clock"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">Carga horária: 40h/semana</div>
+          <div class="profile-row-sub">Banco de horas: +2.5h</div>
+        </div>
+      </div>
+
+      <div class="section-label">Integrações Microsoft 365</div>
+      <div class="profile-row">
+        <i class="ti ti-calendar"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">Outlook Calendar</div>
+          <div class="profile-row-sub">Sincronização automática de reuniões</div>
+        </div>
+        <div class="integration-dot"></div>
+      </div>
+      <div class="profile-row">
+        <i class="ti ti-checklist"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">Microsoft Planner</div>
+          <div class="profile-row-sub">Tarefas importadas do plano Sprint</div>
+        </div>
+        <div class="integration-dot"></div>
+      </div>
+      <div class="profile-row">
+        <i class="ti ti-brand-azure"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">Azure DevOps</div>
+          <div class="profile-row-sub">Work items sincronizados automaticamente</div>
+        </div>
+        <div class="integration-dot"></div>
+      </div>
+      <div class="profile-row">
+        <i class="ti ti-brand-teams"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">Microsoft Teams</div>
+          <div class="profile-row-sub">Mensagens sinalizadas capturadas</div>
+        </div>
+        <div class="integration-dot"></div>
+      </div>
+
+      <div class="section-label">Configurações</div>
+      <div class="profile-row" onclick="showToast('Notificações configuradas!')">
+        <i class="ti ti-bell"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">Notificações</div>
+          <div class="profile-row-sub">Lembrete às 17h nos dias úteis</div>
+        </div>
+        <span class="profile-row-right"><i class="ti ti-chevron-right" style="font-size:16px"></i></span>
+      </div>
+      <div class="profile-row" onclick="showToast('Tema alternado!')">
+        <i class="ti ti-moon"></i>
+        <div style="flex:1">
+          <div class="profile-row-text">Tema</div>
+          <div class="profile-row-sub">Claro</div>
+        </div>
+        <span class="profile-row-right"><i class="ti ti-chevron-right" style="font-size:16px"></i></span>
+      </div>
+      <div class="profile-row" onclick="doLogout()">
+        <i class="ti ti-logout"></i>
+        <div style="flex:1">
+          <div class="profile-row-text" style="color:#D13438">Sair da conta</div>
+        </div>
+      </div>
+      <div class="scroll-pad"></div>
+    </div>
+
+  </div><!-- /content-area -->
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="navbar">
+    <button class="nav-item active" id="nav-home" onclick="navTo('home')">
+      <i class="ti ti-home"></i>
+      <span>Início</span>
+    </button>
+    <button class="nav-item" id="nav-atividades" onclick="navTo('atividades')">
+      <i class="ti ti-checklist"></i>
+      <span>Atividades</span>
+    </button>
+    <button class="nav-item" id="nav-apontar" onclick="navTo('apontar')">
+      <i class="ti ti-clock"></i>
+      <span>Horas</span>
+    </button>
+    <button class="nav-item" id="nav-aprovacoes" onclick="navTo('aprovacoes')">
+      <i class="ti ti-user-check"></i>
+      <span id="aprov-badge-wrap">
+        Aprovações
+        <span class="nav-badge" id="aprov-badge" style="display:flex">2</span>
+      </span>
+    </button>
+    <button class="nav-item" id="nav-perfil" onclick="navTo('perfil')">
+      <i class="ti ti-user-circle"></i>
+      <span>Perfil</span>
+    </button>
+  </nav>
+
+</div><!-- /app-shell -->
+
+<script src="js/app.js"></script>
+</body>
+</html>
