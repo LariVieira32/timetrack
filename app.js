@@ -186,6 +186,9 @@ let approvalStates = {}; // id -> 'approved' | 'rejected' | 'adjusted'
 let toastTimer = null;
 let activities = [...ACTIVITIES];
 let hourInputValues = {};
+let atividadesView = 'lista';
+let qlOpen = false;
+let calendarWeekOffset = 0;
 
 // ── NAVIGATION ──────────────────────────────────────────────────
 function goTo(screenId, skipNavHighlight = false) {
@@ -213,6 +216,15 @@ function goTo(screenId, skipNavHighlight = false) {
     const navMap = { home: 'nav-home', atividades: 'nav-atividades', apontar: 'nav-apontar', aprovacoes: 'nav-aprovacoes', perfil: 'nav-perfil' };
     if (navMap[screenId]) document.getElementById(navMap[screenId])?.classList.add('active');
   }
+
+  if (screenId === 'atividades') {
+    renderAllCards();
+    populateQLSelect();
+    const qlDate = document.getElementById('ql-date');
+    if (qlDate && !qlDate.value) qlDate.value = new Date().toISOString().slice(0, 10);
+    if (atividadesView === 'calendario') renderWeekCalendar();
+  }
+  if (screenId === 'apontar') initHourInputs();
 }
 
 function navTo(name) {
@@ -476,6 +488,135 @@ function createActivity() {
   setTimeout(() => navTo('home'), 1500);
 }
 
+// ── ATIVIDADES VIEW ──────────────────────────────────────────────
+function setAtividadesView(view) {
+  atividadesView = view;
+  document.getElementById('view-lista').style.display = view === 'lista' ? 'block' : 'none';
+  document.getElementById('view-calendario').style.display = view === 'calendario' ? 'block' : 'none';
+  document.getElementById('view-btn-lista').classList.toggle('active', view === 'lista');
+  document.getElementById('view-btn-calendario').classList.toggle('active', view === 'calendario');
+  if (view === 'calendario') renderWeekCalendar();
+}
+
+// ── QUICK LAUNCH ─────────────────────────────────────────────────
+function toggleQuickLaunch() {
+  qlOpen = !qlOpen;
+  document.getElementById('ql-body').classList.toggle('open', qlOpen);
+  document.getElementById('ql-arrow').classList.toggle('open', qlOpen);
+  if (qlOpen) populateQLSelect();
+}
+
+function populateQLSelect() {
+  const sel = document.getElementById('ql-activity');
+  if (!sel) return;
+  const list = activities.filter(a => a.status !== 'Concluída' && a.status !== 'Bloqueada');
+  sel.innerHTML = list.map(a => `<option value="${a.id}">${a.title}</option>`).join('');
+}
+
+function submitQuickLaunch() {
+  const actId = parseInt(document.getElementById('ql-activity').value);
+  const hours = parseFloat(document.getElementById('ql-hours').value);
+
+  if (!actId || isNaN(hours) || hours <= 0) {
+    showToast('Selecione uma atividade e informe as horas.');
+    return;
+  }
+
+  const a = activities.find(x => x.id === actId);
+  if (!a) return;
+
+  a.apontado = (a.apontado || 0) + hours;
+  hourInputValues[actId] = a.apontado;
+
+  const domInput = document.querySelector(`.hour-input[data-id="${actId}"]`);
+  if (domInput) {
+    domInput.value = a.apontado.toFixed(1);
+    recalcTotal();
+  }
+
+  document.getElementById('ql-hours').value = '';
+  document.getElementById('ql-note').value = '';
+  showToast(`${hours.toFixed(1)}h lançadas — "${a.title}"`);
+}
+
+// ── WEEK CALENDAR ─────────────────────────────────────────────────
+function initActivityDates() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const off = n => {
+    const d = new Date(today);
+    d.setDate(d.getDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const dateMap = { 1: off(0), 2: off(0), 3: off(2), 4: null, 5: off(1), 6: off(-2), 7: off(0) };
+  activities.forEach(a => { a.dueISO = dateMap[a.id] ?? null; });
+}
+
+function getWeekDates(offset) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dow = today.getDay();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1) + offset * 7);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return d;
+  });
+}
+
+function renderWeekCalendar() {
+  const container = document.getElementById('week-calendar');
+  if (!container) return;
+
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const days = getWeekDates(calendarWeekOffset);
+  const dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  const months = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+
+  const first = days[0], last = days[6];
+  const weekLabel = first.getMonth() === last.getMonth()
+    ? `${first.getDate()} a ${last.getDate()} de ${months[first.getMonth()]}`
+    : `${first.getDate()} ${months[first.getMonth()]} — ${last.getDate()} ${months[last.getMonth()]}`;
+
+  const dayMap = {};
+  days.forEach(d => { dayMap[d.toISOString().slice(0, 10)] = []; });
+  activities.forEach(a => {
+    if (a.dueISO && dayMap[a.dueISO] !== undefined) dayMap[a.dueISO].push(a);
+  });
+
+  const gridHTML = days.map((day, i) => {
+    const iso = day.toISOString().slice(0, 10);
+    const isToday = iso === todayISO;
+    const acts = dayMap[iso] || [];
+    const actsHTML = acts.length
+      ? acts.map(a => `<div class="week-act ${a.badgeClass}" onclick="openDetail(${a.id})" title="${a.title}">${a.title}</div>`).join('')
+      : `<div class="week-no-acts">—</div>`;
+    return `<div class="week-day${isToday ? ' today' : ''}">
+      <div class="week-day-header">
+        <div class="week-day-name">${dayNames[i]}</div>
+        <div class="week-day-num">${day.getDate()}</div>
+      </div>
+      <div class="week-day-body">${actsHTML}</div>
+    </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="week-nav">
+      <button class="week-nav-btn" onclick="changeCalendarWeek(-1)"><i class="ti ti-chevron-left"></i></button>
+      <span class="week-label">${weekLabel}</span>
+      <button class="week-nav-btn" onclick="changeCalendarWeek(1)"><i class="ti ti-chevron-right"></i></button>
+    </div>
+    <div class="week-grid-wrap">
+      <div class="week-grid">${gridHTML}</div>
+    </div>`;
+}
+
+function changeCalendarWeek(dir) {
+  calendarWeekOffset += dir;
+  renderWeekCalendar();
+}
+
 // ── SYNC SIMULATION ──────────────────────────────────────────────
 function syncAll() {
   const btn = document.querySelector('.sync-btn i');
@@ -499,6 +640,7 @@ function showToast(msg) {
 
 // ── INIT ─────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  initActivityDates();
   renderHomeCards();
   renderAllCards();
   initHourInputs();

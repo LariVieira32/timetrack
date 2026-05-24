@@ -117,8 +117,56 @@
           <option value="Concluída">Concluída</option>
           <option value="Bloqueada">Bloqueada</option>
         </select>
+        <div class="view-toggle">
+          <button class="view-btn active" id="view-btn-lista" onclick="setAtividadesView('lista')" title="Lista">
+            <i class="ti ti-list"></i>
+          </button>
+          <button class="view-btn" id="view-btn-calendario" onclick="setAtividadesView('calendario')" title="Calendário">
+            <i class="ti ti-calendar-week"></i>
+          </button>
+        </div>
       </div>
-      <div id="all-cards"></div>
+
+      <div class="quick-launch">
+        <button class="quick-launch-header" onclick="toggleQuickLaunch()">
+          <i class="ti ti-clock-plus"></i>
+          <span>Lançamento rápido</span>
+          <i class="ti ti-chevron-down" id="ql-arrow"></i>
+        </button>
+        <div class="quick-launch-body" id="ql-body">
+          <div class="ql-row">
+            <div class="input-group" style="flex:1;min-width:0">
+              <span class="input-label">Atividade</span>
+              <select class="input-field" id="ql-activity"></select>
+            </div>
+            <div class="input-group ql-field-sm">
+              <span class="input-label">Horas</span>
+              <input class="input-field" id="ql-hours" type="number" min="0.5" step="0.5" placeholder="1.0">
+            </div>
+            <div class="input-group ql-field-date">
+              <span class="input-label">Data</span>
+              <input class="input-field" id="ql-date" type="date">
+            </div>
+          </div>
+          <div class="ql-row">
+            <div class="input-group" style="flex:1;min-width:0">
+              <span class="input-label">Observação rápida</span>
+              <input class="input-field" id="ql-note" placeholder="O que foi feito...">
+            </div>
+            <button class="btn btn-primary ql-send-btn" onclick="submitQuickLaunch()">
+              <i class="ti ti-send"></i> Lançar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-lista">
+        <div id="all-cards"></div>
+      </div>
+      <div id="view-calendario" style="display:none">
+        <div id="week-calendar"></div>
+      </div>
+
       <div class="scroll-pad"></div>
     </div>
 
