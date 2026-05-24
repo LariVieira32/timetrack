@@ -67,26 +67,41 @@
       <div class="kpi-grid">
         <div class="kpi">
           <div class="kpi-label">Horas hoje</div>
-          <div class="kpi-value" id="kpi-hours">5.5h</div>
+          <div class="kpi-value-row">
+            <div class="kpi-value" id="kpi-hours">5.5h</div>
+            <span class="kpi-trend kpi-trend-up"><i class="ti ti-trending-up"></i> +0.5h</span>
+          </div>
           <div class="kpi-sub">Meta: 8h</div>
           <div class="progress-bar"><div class="progress-fill" style="width:69%"></div></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Atividades abertas</div>
-          <div class="kpi-value">7</div>
-          <div class="kpi-sub">2 vencem hoje</div>
+          <div class="kpi-value-row">
+            <div class="kpi-value" id="kpi-open">—</div>
+          </div>
+          <div class="kpi-sub" id="kpi-open-sub">carregando...</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Horas na semana</div>
-          <div class="kpi-value">27.5h</div>
+          <div class="kpi-value-row">
+            <div class="kpi-value" id="kpi-week">—</div>
+            <span class="kpi-trend kpi-trend-up"><i class="ti ti-trending-up"></i></span>
+          </div>
           <div class="kpi-sub">Meta: 40h</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Taxa de conclusão</div>
-          <div class="kpi-value">68%</div>
+          <div class="kpi-value-row">
+            <div class="kpi-value" id="kpi-rate">—</div>
+            <span class="kpi-trend kpi-trend-neutral" id="kpi-rate-trend"><i class="ti ti-minus"></i></span>
+          </div>
           <div class="kpi-sub">vs planejado</div>
         </div>
       </div>
+
+      <div id="dash-week-chart-wrap"></div>
+      <div id="dash-breakdown-wrap"></div>
+      <div id="dash-risk-wrap"></div>
 
       <div class="section-label">Atividades de hoje</div>
       <div id="home-today-cards"></div>

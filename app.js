@@ -280,10 +280,162 @@ function saveDetail() {
 
 // ── HOME SCREEN ─────────────────────────────────────────────────
 function renderHomeCards() {
+  renderDashboard();
   const today = activities.filter(a => a.status !== 'Concluída').slice(0, 4);
-  const done = activities.filter(a => a.status === 'Concluída').slice(0, 2);
+  const done  = activities.filter(a => a.status === 'Concluída').slice(0, 2);
   renderCardList('home-today-cards', today);
   renderCardList('home-done-cards', done);
+}
+
+// ── DASHBOARD ───────────────────────────────────────────────────
+function renderDashboard() {
+  renderKPIs();
+  renderWeekChart();
+  renderBreakdown();
+  renderRisk();
+}
+
+function renderKPIs() {
+  const open = activities.filter(a => a.status !== 'Concluída').length;
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const dueToday = activities.filter(a => a.dueISO === todayISO && a.status !== 'Concluída').length;
+  const done = activities.filter(a => a.status === 'Concluída').length;
+  const rate = activities.length ? Math.round(done / activities.length * 100) : 0;
+
+  const openEl = document.getElementById('kpi-open');
+  if (openEl) openEl.textContent = open;
+
+  const openSub = document.getElementById('kpi-open-sub');
+  if (openSub) openSub.textContent = dueToday ? `${dueToday} vencem hoje` : 'Sem vencimentos hoje';
+
+  const rateEl = document.getElementById('kpi-rate');
+  if (rateEl) rateEl.textContent = rate + '%';
+
+  const rateTrend = document.getElementById('kpi-rate-trend');
+  if (rateTrend) {
+    if (rate >= 70) {
+      rateTrend.className = 'kpi-trend kpi-trend-up';
+      rateTrend.innerHTML = '<i class="ti ti-trending-up"></i>';
+    } else if (rate < 50) {
+      rateTrend.className = 'kpi-trend kpi-trend-down';
+      rateTrend.innerHTML = '<i class="ti ti-trending-down"></i>';
+    } else {
+      rateTrend.className = 'kpi-trend kpi-trend-neutral';
+      rateTrend.innerHTML = '<i class="ti ti-minus"></i>';
+    }
+  }
+}
+
+function renderWeekChart() {
+  const wrap = document.getElementById('dash-week-chart-wrap');
+  if (!wrap) return;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayISO = today.toISOString().slice(0, 10);
+  const dow = today.getDay();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1));
+
+  const mockPast = [7.5, 8.0, 6.5, 7.0, 8.0, 4.5, 2.0];
+  const dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  const MAX_H = 8;
+
+  const bars = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const iso = d.toISOString().slice(0, 10);
+    const isToday = iso === todayISO;
+    const isFuture = iso > todayISO;
+
+    let hours = 0;
+    if (isToday) {
+      hours = activities.filter(a => a.dueISO === todayISO).reduce((s, a) => s + (a.apontado || 0), 0);
+      if (hours === 0) hours = 5.5;
+    } else if (!isFuture) {
+      hours = mockPast[i] || 0;
+    }
+
+    return { day: dayNames[i], hours, pct: Math.min(100, Math.round(hours / MAX_H * 100)), isToday, isFuture };
+  });
+
+  const totalWeek = bars.reduce((s, b) => s + b.hours, 0).toFixed(1);
+  const weekEl = document.getElementById('kpi-week');
+  if (weekEl) weekEl.textContent = totalWeek + 'h';
+
+  const barsHTML = bars.map(b => {
+    const fillCls = b.isToday ? ' is-today' : b.isFuture ? ' is-future' : '';
+    const fill = !b.isFuture && b.hours > 0
+      ? `<div class="wbar-fill${fillCls}" style="height:${b.pct}%"></div>` : '';
+    const val = b.hours > 0
+      ? `<div class="wbar-val${b.isToday ? ' is-today' : ''}">${b.hours.toFixed(1)}h</div>` : `<div class="wbar-val">—</div>`;
+    return `<div class="wbar-wrap">
+      <div class="wbar-track">${fill}</div>
+      <div class="wbar-day${b.isToday ? ' is-today' : ''}">${b.day}</div>
+      ${val}
+    </div>`;
+  }).join('');
+
+  wrap.innerHTML = `
+    <div class="section-label" style="padding-top:12px">Horas por dia — semana atual</div>
+    <div class="dash-panel"><div class="week-bars">${barsHTML}</div></div>`;
+}
+
+function renderBreakdown() {
+  const wrap = document.getElementById('dash-breakdown-wrap');
+  if (!wrap) return;
+
+  const total = activities.length;
+  const statuses = [
+    { key: 'Pendente',     label: 'Pendente',     color: '#F7630C' },
+    { key: 'Em andamento', label: 'Em andamento', color: '#0078D4' },
+    { key: 'Concluída',    label: 'Concluída',    color: '#107C10' },
+    { key: 'Bloqueada',    label: 'Bloqueada',    color: '#D13438' },
+  ];
+
+  const itemsHTML = statuses.map(s => {
+    const count = activities.filter(a => a.status === s.key).length;
+    const pct = total ? Math.round(count / total * 100) : 0;
+    return `<div class="bkd-item">
+      <div class="bkd-label-row">
+        <div class="bkd-name"><div class="bkd-dot" style="background:${s.color}"></div>${s.label}</div>
+        <div class="bkd-count">${count}</div>
+      </div>
+      <div class="bkd-bar"><div class="bkd-fill" style="width:${pct}%;background:${s.color}"></div></div>
+    </div>`;
+  }).join('');
+
+  wrap.innerHTML = `
+    <div class="section-label">Distribuição por status</div>
+    <div class="dash-panel"><div class="breakdown-grid">${itemsHTML}</div></div>`;
+}
+
+function renderRisk() {
+  const wrap = document.getElementById('dash-risk-wrap');
+  if (!wrap) return;
+
+  const risk = activities.filter(a =>
+    a.status !== 'Concluída' &&
+    (a.status === 'Bloqueada' || a.priority === 'Crítica' || a.priority === 'Alta')
+  );
+
+  if (!risk.length) { wrap.innerHTML = ''; return; }
+
+  const cardsHTML = risk.map(a => {
+    const cls = a.status === 'Bloqueada' ? 'priority-blocked' : a.priority === 'Crítica' ? 'priority-critica' : 'priority-alta';
+    return `<div class="dash-risk-card ${cls}" onclick="openDetail(${a.id})">
+      <div class="dash-risk-info">
+        <div class="dash-risk-title">${a.title}</div>
+        <div class="dash-risk-meta">
+          <span class="origin-pill"><i class="ti ${a.originIcon}"></i> ${a.origin}</span>
+          <span>${a.due}</span>
+        </div>
+      </div>
+      <span class="badge ${a.badgeClass}">${a.status}</span>
+    </div>`;
+  }).join('');
+
+  wrap.innerHTML = `<div class="section-label">Atenção necessária</div>${cardsHTML}`;
 }
 
 function renderCardList(containerId, list) {
